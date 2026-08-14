@@ -16,15 +16,16 @@ SPDX-License-Identifier: BSD-3-Clause-Clear
 #include <sstream>
 #include <ctime>
 #include <chrono>
-#include <filesystem>
-#include <format>
 #include <cstdio>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 #include <mutex>
+#include <sys/stat.h>
+#include <errno.h>
 #include <android-base/logging.h>
 
+#include "../inc/Utils.h"
 #include "../inc/VidcLog.h"
 
 namespace early_video_app {
@@ -239,11 +240,7 @@ namespace early_video_app {
         mLogMutex.lock();
         //print log to local file in case of stdout not flush to disk in time.
         if (mInnerLogFile == NULL) {
-            std::filesystem::path logCacheDir = LogLocalOutputDir;
-            bool fileCheckResult = true;
-            if (!std::filesystem::exists(logCacheDir)) {
-                fileCheckResult = std::filesystem::create_directories(logCacheDir);
-            }
+            bool fileCheckResult = createDirIfNotExists(LogLocalOutputDir);
             if (fileCheckResult) {
                 mInnerLogFile = fopen(LogLocalOutputPath, "w+b");
             }

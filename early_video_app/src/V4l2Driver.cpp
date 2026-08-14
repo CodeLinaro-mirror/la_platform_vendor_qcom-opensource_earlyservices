@@ -1042,7 +1042,7 @@ int V4l2Driver::stopPollThread() {
 
 	mPollThreadExit.store(true);
 	VIDC_MED("V4l2Driver::stopPollThread, join thread\n");
-	if (mPollThread != nullptr and mPollThread->joinable()) {
+	if (mPollThread != nullptr && mPollThread->joinable()) {
 		mPollThread->join();
 	}
 	mPollThread = nullptr;
@@ -1095,7 +1095,7 @@ int V4l2Driver::stopPollOutputThread() {
 
 	mPollOutputThreadExit.store(true);
 	VIDC_MED("V4l2Driver::stopPollOutputThread, join thread\n");
-	if (mPollOutputThread != nullptr and mPollOutputThread->joinable()) {
+	if (mPollOutputThread != nullptr && mPollOutputThread->joinable()) {
 		mPollOutputThread->join();
 	}
 	mPollOutputThread = nullptr;

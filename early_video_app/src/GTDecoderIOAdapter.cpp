@@ -15,11 +15,12 @@ SPDX-License-Identifier: BSD-3-Clause-Clear
 #include <cerrno>
 
 #include "../inc/GTDecoderIOAdapter.h"
+#include "../inc/Utils.h"
 #include "../inc/VidcLog.h"
 
 using namespace early_video_app;
 
-static const char* OutputCacheDir = "/vendor_early_services/run/early_video_app/VideoDecoder";
+static const std::string OutputCacheDir = "/vendor_early_services/run/early_video_app/VideoDecoder";
 std::atomic<uint64_t> lastCommitFrameTimestamp{0};
 
 GTDecoderIOAdapter::GTDecoderIOAdapter(const char* sourceFilePath, const char* sourceConfigFilePath, const char* displayCard) :
@@ -36,7 +37,7 @@ mDisplayCard(displayCard) {
 	}
 }
 
-bool GTDecoderIOAdapter::isInputAvailabe() {
+bool GTDecoderIOAdapter::isInputAvailable() {
 	return true;
 }
 
@@ -219,30 +220,34 @@ bool GTDecoderIOAdapter::onOutput(std::uint8_t* pBuffer, uint32_t length, uint32
 			result = mDisplayAdaptor->commitData(pBuffer, length, offset);
 		}
 	}
-#if 0
-	if (mOutputFile == NULL) {
-		auto time = std::time(nullptr);
-		std::tm localTime = *std::localtime(&time);
-		std::ostringstream osStrStream;
-		osStrStream << std::put_time(&localTime, "%Y_%m_%d_%H_%M_%S");
-		std::string currentDateTimeStr = osStrStream.str();
-		std::filesystem::path decodedOutputCacheDir = OutputCacheDir;
-		bool fileCheckResult = true;
-		if (!std::filesystem::exists(decodedOutputCacheDir)) {
-			fileCheckResult = std::filesystem::create_directories(decodedOutputCacheDir);
-		}
-		VIDC_MED("GTDecoderIOAdapter::onOutput, dump path check result : %d\n", fileCheckResult);
-		if (fileCheckResult) {
-			std::string decodedOutputCachePath = decodedOutputCacheDir.string() + "/" + currentDateTimeStr + ".yuv";
-			VIDC_HIGH("GTDecoderIOAdapter::onOutput, dump path : %s\n", decodedOutputCachePath.c_str());
-			mOutputFile = fopen(decodedOutputCachePath.c_str(), "w+b");
-		}
-	}
-	if (mOutputFile != NULL) {
-		VIDC_MED("GTDecoderIOAdapter::onOutput, output data wrote to file, length = %d\n", length);
-		fwrite(pBuffer, length, 1, mOutputFile);
-		result = true;
-	}
+#ifdef EARLYVIDEO_DEBUG
+    if (mOutputFile == NULL) {
+        auto time = std::time(nullptr);
+        std::tm localTime = *std::localtime(&time);
+        std::ostringstream osStrStream;
+        osStrStream << std::put_time(&localTime, "%Y_%m_%d_%H_%M_%S");
+        std::string currentDateTimeStr = osStrStream.str();
+
+        // Create output directory if it doesn't exist
+        if (createDirIfNotExists(OutputCacheDir)) {
+            std::string decodedOutputCachePath = OutputCacheDir + "/" + currentDateTimeStr + ".yuv";
+            VIDC_HIGH("GTDecoderIOAdapter::onOutput, dump path : %s", decodedOutputCachePath.c_str());
+            mOutputFile = fopen(decodedOutputCachePath.c_str(), "w+b");
+
+            if (mOutputFile == NULL) {
+                VIDC_ERR("GTDecoderIOAdapter::onOutput, failed to open file: %s",
+                          decodedOutputCachePath.c_str());
+            }
+        } else {
+            VIDC_ERR("GTDecoderIOAdapter::onOutput, failed to create directory: %s, error: %s",
+                      OutputCacheDir.c_str(), strerror(errno));
+        }
+    }
+
+    if (mOutputFile != NULL) {
+        VIDC_MED("GTDecoderIOAdapter::onOutput, output data wrote to file, length = %d\n", length);
+        fwrite(pBuffer, length, 1, mOutputFile);
+    }
 #endif
 	return result;
 }

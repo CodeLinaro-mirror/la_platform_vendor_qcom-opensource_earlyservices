@@ -107,7 +107,7 @@ class DisplayAdaptor {
         int createFrameBuffer(uint32_t dataFrameWidth, uint32_t dataFrameHeight, uint32_t dataFrameSize);
         bool updateFrameBuffer(int connectorCfgIndex, int& drmOutFenceFD);
         int setupConnector();
-        bool atomicCommit();
+        bool atomicCommit(bool nonBlock = true);
         void updatePossibleCrtcs(void);
         int getPropId(uint32_t objId, uint32_t objType, const char *name, uint32_t *propIdOut);
         void waitDRMOutFenceAndReset(int& fenceFD, int timeoutMS);

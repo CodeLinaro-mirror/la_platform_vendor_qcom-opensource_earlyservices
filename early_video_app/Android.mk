@@ -1,14 +1,17 @@
 LOCAL_PATH                      := $(call my-dir)
 include $(CLEAR_VARS)
-ifneq ($(filter volcano, $(TARGET_BOARD_PLATFORM)),)
-# Disable this modules temp to volcano BU
-        LOCAL_CFLAGS := -DPLATFORM_VOLCANO
-else
+
 LOCAL_MODULE                    := early_video_app
 LOCAL_CPPFLAGS                  := -std=c++17
 LOCAL_CPPFLAGS                  += -fexceptions
+LOCAL_CPPFLAGS                  += -fno-operator-names
 LOCAL_LDFLAGS                   := -Wl,-rpath,'/vendor_early_services/system/lib64' -Wl,--dynamic-linker,/vendor_early_services/system/bin/bootstrap/linker64
-LOCAL_MODULE_PATH               := $(TARGET_VENDOR_RAMDISK_OUT)/vendor_early_services/bin
+ifneq ($(filter volcano, $(TARGET_BOARD_PLATFORM)),)
+        LOCAL_CFLAGS            := -DPLATFORM_VOLCANO
+        LOCAL_MODULE_PATH       := $(TARGET_VENDOR_RAMDISK_OUT)/vendor_early_services/system/bin
+else
+        LOCAL_MODULE_PATH       := $(TARGET_VENDOR_RAMDISK_OUT)/vendor_early_services/bin
+endif
 LOCAL_C_INCLUDES                += $(LOCAL_PATH)/inc
 
 LOCAL_SHARED_LIBRARIES          := \
@@ -54,6 +57,7 @@ LOCAL_MODULE_PATH               := $(TARGET_VENDOR_RAMDISK_OUT)/vendor_early_ser
 LOCAL_INSTALLED_MODULE_STEM     := primary.config
 include $(BUILD_PREBUILT)
 
+ifneq ($(filter canoe, $(TARGET_BOARD_PLATFORM)),)
 include $(CLEAR_VARS)
 LOCAL_MODULE                    := early_video_res_secondary
 LOCAL_SRC_FILES                 := resource/secondary.h264
@@ -69,5 +73,4 @@ LOCAL_MODULE_CLASS              := ETC
 LOCAL_MODULE_PATH               := $(TARGET_VENDOR_RAMDISK_OUT)/vendor_early_services/vendor/data/early_video
 LOCAL_INSTALLED_MODULE_STEM     := secondary.config
 include $(BUILD_PREBUILT)
-
 endif

@@ -477,8 +477,17 @@ int DisplayAdaptor::parseDisplay(void) {
       VIDC_MED("DisplayAdaptor::parseDisplay, plane %d: %d - colorFormats:\n", i, planePtr->plane_id);
       for (uint32_t j = 0; j < planePtr->count_formats; j++) {
          uint32_t colorFormat = planePtr->formats[j];
+#ifndef PLATFORM_VOLCANO
          char* colorFormatName = drmGetFormatName(colorFormat);
          VIDC_MED("DisplayAdaptor::parseDisplay, colorFormat: %s, %d\n", colorFormatName, colorFormat);
+         free(colorFormatName);
+#else
+         char colorFormatName[5] = {static_cast<char>(colorFormat & 0xFF),
+                                    static_cast<char>((colorFormat >> 8) & 0xFF),
+                                    static_cast<char>((colorFormat >> 16) & 0xFF),
+                                    static_cast<char>((colorFormat >> 24) & 0xFF), '\0' };
+         VIDC_MED("DisplayAdaptor::parseDisplay, colorFormat: %s, %d\n", colorFormatName, colorFormat);
+#endif
       }
 
       VIDC_MED("DisplayAdaptor::parseDisplay, plane %d: %d - crtcs:\n", i, planePtr->plane_id);
@@ -836,8 +845,9 @@ int DisplayAdaptor::setupConnector() {
       drmModeAtomicAddProperty(
          mDRMModeReqPtr, mConnectorCfgVector[i].connector_id, mConnectorCfgVector[i].crtc_id_pid, mConnectorCfgVector[i].crtc_id);
 
-      /* init commit */
-      bool result = atomicCommit();
+      /* init commit: block until the mode-set actually lands in hardware,
+       * so the first plane commit right after this can't race the DSI DMS transition */
+      bool result = atomicCommit(false);
       if (!result) {
          VIDC_ERR("DisplayAdaptor::setupConnector, commit failed\n");
          return result;
@@ -869,8 +879,8 @@ int DisplayAdaptor::getPropId(uint32_t objId, uint32_t objType, const char *name
    return result;
 }
 
-bool DisplayAdaptor::atomicCommit() {
-   int flags = DRM_MODE_ATOMIC_ALLOW_MODESET | DRM_MODE_ATOMIC_NONBLOCK;
+bool DisplayAdaptor::atomicCommit(bool nonBlock) {
+   int flags = DRM_MODE_ATOMIC_ALLOW_MODESET | (nonBlock ? DRM_MODE_ATOMIC_NONBLOCK : 0);
 	int result = drmModeAtomicCommit(mDisplayCardFD, mDRMModeReqPtr, flags, 0);
 	drmModeAtomicSetCursor(mDRMModeReqPtr, 0);
 	if (result != 0) {

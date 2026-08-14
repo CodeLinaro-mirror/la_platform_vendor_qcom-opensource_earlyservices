@@ -22,15 +22,15 @@ SPDX-License-Identifier: BSD-3-Clause-Clear
 class GTDecoderIOAdapter {
 	public:
 		GTDecoderIOAdapter(const char* sourceFilePath, const char* sourceConfigFilePath, const char* displayCard);
-		bool isInputAvailabe();
-        bool isInputEOS();
+		bool isInputAvailable();
+		bool isInputEOS();
 		int getInput(InputData* dstData);
 		void releaseInput(InputData* sourceData);
 		void setOutputFormat(struct v4l2_format* outputFormat);
 		void setOutputImgResolution(int imgWidth, int imgHeight);
 		void setOutputFrameRate(float frameRate);
 		bool onOutput(std::uint8_t* pBuffer, uint32_t length, uint32_t offset, bool isKeyFrame);
-        void close();
+		void close();
 	private:
 		struct v4l2_format* mOutputFormat = NULL;
 		int mOutputImgWidth = 0;
@@ -43,7 +43,7 @@ class GTDecoderIOAdapter {
 		FILE* mOutputFile = NULL;
 		std::shared_ptr<DisplayAdaptor> mDisplayAdaptor = NULL;
 		std::vector<uint64_t> mSourceFrameLengthVector;
-        bool mIsInputEOS = false;
+		bool mIsInputEOS = false;
 		int mCurrentInputDataIndex = 0;
 };
 

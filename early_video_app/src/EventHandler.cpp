@@ -178,7 +178,7 @@ int EventHandler::stopEventThread() {
 	mEventThreadExit.store(true);
 	mEventQueueCondition.notify_one();
 	VIDC_MED("EventHandler::stopEventThread, join thread\n");
-	if (mEventThread != nullptr and mEventThread->joinable()) {
+	if (mEventThread != nullptr && mEventThread->joinable()) {
 		mEventThread->join();
 	}
 	mEventThread = nullptr;

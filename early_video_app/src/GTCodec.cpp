@@ -86,7 +86,11 @@ int GTCodec::gtCodecInit() {
 }
 
 bool GTCodec::gtIsAPVSupported() {
+#ifndef PLATFORM_VOLCANO
 	return mV4l2Codec->isAPVSupported();
+#else
+	return false;
+#endif
 }
 
 int GTCodec::gtSetResolution(unsigned int width, unsigned int height) {
@@ -402,7 +406,7 @@ int GTCodec::stopStatsThread() {
 
 	mStatsThreadExit.store(true);
 	VIDC_MED("GTCodec::stopStatsThread, join thread\n");
-	if (mStatsThread != nullptr and mStatsThread->joinable()) {
+	if (mStatsThread != nullptr && mStatsThread->joinable()) {
 		mStatsThread->join();
 	}
 	VIDC_MED("GTCodec::stopStatsThread, exit stats thread\n");

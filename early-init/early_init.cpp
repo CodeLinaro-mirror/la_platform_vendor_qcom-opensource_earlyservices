@@ -342,7 +342,9 @@ const static struct {
   int wait;
 } _eapp_info[] = {
  {"early_video_primary", "modules_early_video_app.order", "early_video_primary", check_video_device_ready, EAPP_MOD_WAIT_FW},
+ #ifndef PLATFORM_VOLCANO
  {"early_video_secondary", "modules_early_video_app.order", "early_video_secondary", check_video_device_ready, EAPP_MOD_WAIT_FW},
+ #endif
 #ifdef PLATFORM_GEN4
  {"qcxserver", "modules_qcx.order", "qcx", check_ais_device_ready, EAPP_MOD_WAIT_FW},
  {"qcarcam_edrm_rvc", "modules_rv_gen4.order", "rvc", check_rvc_device_ready, EAPP_MOD_WAIT_FW},

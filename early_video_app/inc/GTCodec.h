@@ -9,6 +9,7 @@ SPDX-License-Identifier: BSD-3-Clause-Clear
 
 #include <sys/mman.h>
 #include <list>
+#include <unordered_map>
 #include <stdlib.h>
 #include <string.h>
 #include <stddef.h>
