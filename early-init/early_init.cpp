@@ -172,12 +172,13 @@ using android::base::boot_clock;
 
 #define init_module(module_image, len, param_values) syscall(__NR_init_module, module_image, len, param_values)
 #define finit_module(fd, param_values, flags) syscall(__NR_finit_module, fd, param_values, flags)
-//#define DISP_DRM_DPU0_READY_PATH     "/sys/devices/platform/soc/ae00000.qcom,mdss_mdp/init_complete"
-#define DISP_DRM_DRIVER_CARD3_READY_PATH  "/sys/class/drm/card3/uevent"
-#define DISP_DRM_DRIVER_CARD4_READY_PATH  "/sys/class/drm/card4/uevent"
-#define DISP_DRM_DRIVER_CARD5_READY_PATH  "/sys/class/drm/card5/uevent"
-#define DISP_DRM_DRIVER_CARD6_READY_PATH  "/sys/class/drm/card6/uevent"
-#define DISP_DRM_DRIVER_RENDER_READY_PATH  "/sys/class/drm/renderD128/uevent"
+// #define DISP_DRM_DPU0_READY_PATH     "/sys/devices/platform/soc/ae00000.qcom,mdss_mdp/init_complete"
+// #define DISP_DRM_DRIVER_CARD3_READY_PATH  "/sys/class/drm/card3/uevent"
+// #define DISP_DRM_DRIVER_CARD4_READY_PATH  "/sys/class/drm/card4/uevent"
+// #define DISP_DRM_DRIVER_CARD5_READY_PATH  "/sys/class/drm/card5/uevent"
+// #define DISP_DRM_DRIVER_CARD6_READY_PATH  "/sys/class/drm/card6/uevent"
+// #define DISP_DRM_DRIVER_RENDER_READY_PATH  "/sys/class/drm/renderD128/uevent"
+#define DISP_DRM_DRIVER_READY_CHECK_PATH "/sys/class/drm/card0-DSI-1/uevent"
 
 #ifdef PLATFORM_GEN4
 #define DISP_DRM_DPU1_READY_PATH     "/sys/devices/platform/soc/22000000.qcom,mdss_mdp/init_complete"
@@ -2188,35 +2189,18 @@ static int check_display_driver_ready(void)
 #else
 static int check_display_driver_ready(void)
 {
-	int ret = 0;
-#if defined(PLATFORM_CANOE)
+  int ret = 0;
   int retry_count = 20;
   while (retry_count--) {
-    if(access(DISP_DRM_DRIVER_CARD3_READY_PATH, F_OK) == 0 && access(DISP_DRM_DRIVER_CARD5_READY_PATH, F_OK) == 0
-      && access(DISP_DRM_DRIVER_CARD6_READY_PATH, F_OK) == 0)
+    if(access(DISP_DRM_DRIVER_READY_CHECK_PATH, F_OK) == 0 )
     {
       LOG(INFO) << "Function: " << __func__ << ", Line: " << __LINE__ << " check driver sucess------\n";
       ret = 1;
       return ret;
     }
-    sleep(1);
+    usleep(100*1000);
   }
-
   LOG(ERROR) << "Function: " << __func__ << ", Line: " << __LINE__ << " check driver timeout failed------\n";
-#elif defined(PLATFORM_VOLCANO)
-  LOG(INFO) << " skip display check for volcano \n";
-  ret = 1;
-#else
-	if(access(DISP_DRM_DRIVER_CARD4_READY_PATH, F_OK) == 0 && access(DISP_DRM_DRIVER_RENDER_READY_PATH, F_OK) == 0)
-	{
-		LOG(INFO) << "Function: " << __func__ << ", Line: " << __LINE__ << " check driver sucess------\n";
-		ret = 1;
-	}else
-	{
-		//LOG(INFO) << "Function: " << __func__ << ", Line: " << __LINE__ << " wunatest check driver fail------\n";
-		ret = 0;
-	}
-#endif
 	return ret;
 }
 #endif
