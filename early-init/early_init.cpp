@@ -2966,7 +2966,6 @@ static void launch_early_apps(void)
     return;
   }
 
-
   std::vector<std::string> lines = android::base::Split(list, "\n");
   char buf[LINE_MAX];
   pid_t pid;
@@ -3375,9 +3374,7 @@ int early_init(int init)
     //prepare_dir((char*)"dev");
     prepare_dir((char*)"procfs");
     prepare_dir((char*)"shm");
-#ifndef PLATFORM_VOLCANO
     prepare_dir((char*)"cgroup2");
-#endif
     mkdirs("/dev/socket/agm", 0775);
     mkdirs("/dev/socket/camera", 0775);
 
@@ -3480,7 +3477,6 @@ int early_init(int init)
 
   LOG(WARNING) << "ES : Config Audio Reach: " << _audio_reach;
   // exit status of child will be in wait_for_early_apps()
-#ifndef PLATFORM_VOLCANO
   if (fork() == 0) {
     signal(SIGTERM, SIG_IGN);
     android::earlyinit::InitKernelLogging(NULL);
@@ -3488,7 +3484,6 @@ int early_init(int init)
     usleep(50*000);
     exit(0);
   }
-#endif
   getSysInfo("/sys/devices/soc0/soc_id", chipId);
   getSysInfo("/sys/devices/soc0/platform_subtype_id", platformId);
   set_permissions("/dev/null", 0666, AID_ROOT, AID_ROOT, "u:object_r:null_device:s0");
