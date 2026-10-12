@@ -211,7 +211,7 @@ using android::base::boot_clock;
 #endif
 #define WAIT_EAPP_SECS      20
 #define WAIT_EAPP_MSECS     2500
-#define WAIT_SLEEP_MSEC     5
+#define WAIT_SLEEP_MSEC     4
 #define WAIT_SLEEP_USECS    500
 #define WAIT_PID_MIN_MSECS  2000
 #define WAIT_PID_MAX_MSECS  5000
@@ -257,6 +257,7 @@ using android::base::boot_clock;
 #define ES_CTYPE_DI_MOD     3
 #define ES_CTYPE_LOAD_SE    4
 #define ES_CTYPE_DEF_MOD    5
+#define ES_CTYPE_KMOD_NODES 8
 #ifdef __MODPROBE_V2__
 #define ES_CTYPE_KO_COPY    6
 #define ES_CTYPE_SYS_MOD    7
@@ -344,7 +345,7 @@ const static struct {
 } _eapp_info[] = {
  {"early_video_primary", "modules_early_video_app.order", "early_video_primary", check_video_device_ready, EAPP_MOD_WAIT_FW},
  #ifndef PLATFORM_VOLCANO
- {"early_video_secondary", "modules_early_video_app.order", "early_video_secondary", check_video_device_ready, EAPP_MOD_WAIT_FW},
+ {"early_video_secondary", "", "early_video_secondary", check_video_device_ready, EAPP_MOD_WAIT_FW},
  #endif
 #ifdef PLATFORM_GEN4
  {"qcxserver", "modules_qcx.order", "qcx", check_ais_device_ready, EAPP_MOD_WAIT_FW},
@@ -356,12 +357,13 @@ const static struct {
  {EMOD_END, "modules_end.order", "def_end", NULL, EAPP_MOD_WAIT_FW},
 #endif //PLATFORM_GEN4
  {"esplash", "", "splash", NULL, EAPP_WAIT_DISP},
- {"pd-mapper", "", "pd-mapper", check_pdmapper_ready, EAPP_MOD_WAIT_FW},
+ {"pd-mapper", "", "pd-mapper", NULL, EAPP_MOD_WAIT_FW},
  {EAUDIO_APP, "modules_r_au.order", EAUDIO_APP, check_audio_ar_ready, EAPP_MOD_WAIT_FW},
  {ELXC_APP, "modules_lxc.order", ELXC_APP, check_lxc_device_ready, EAPP_WAIT_DISP},
 #ifdef ES_AUDIOE_DISABLED
  {"", "modules_au.order", "audio", check_audio_device_ready, EAPP_MOD_WAIT_FW},
 #endif
+ {"init_early_test", "", "init_early_test", NULL, EAPP_WAIT_NONE},
  {"", "", "", NULL, EAPP_WAIT_DEFAULT} // Last Entry
 };
 static pid_t _eapp_pid[EAPPS_MAX];
@@ -988,8 +990,9 @@ static inline pid_t parse_line(char* p)
       break;
     case 'b':/* bindcpumask */
       if (0 == strncmp(p + 1, "indcpumask", strlen("indcpumask")) && 0 == find_rvalue(&p)) {
-        app_launcher.bindcpumask = atoi(p);
-        if (app_launcher.bindcpumask < -1 || app_launcher.bindcpumask > 15)
+        // base 0: accept decimal or 0x hex, up to 8 cpus
+        app_launcher.bindcpumask = (int)strtol(p, NULL, 0);
+        if (app_launcher.bindcpumask < -1 || app_launcher.bindcpumask > 255)
           app_launcher.bindcpumask = -1;
 	 printf("bindcpumask is %d", app_launcher.bindcpumask);
       }
@@ -2416,8 +2419,7 @@ static int prepare_fw_dir(int mount_flag)
   if (mount_flag == ES_MOUNT_CHECK_UFS) {
     // Enumerate dev nodes - fw
     mknod("/vendor_early_services/notify/kmdone", S_IFREG | 0400, makedev(0,0));
-
-    return 0;
+    goto print_kpi;
   }
   if (mount_flag & ES_MOUNT_MODEM) {
     if (access(AUDIO_FW_PATH, F_OK) == -1) {
@@ -2508,6 +2510,7 @@ static int prepare_fw_dir(int mount_flag)
       }
   }
 
+print_kpi:
   char str[SHORT_STRING_MAX] = {0};
   auto module_elapse_time = std::chrono::duration_cast<std::chrono::milliseconds>(
                 boot_clock::now() - module_start_time);
@@ -2625,14 +2628,7 @@ static int load_kmod_and_nodes(const char* appname)
     }
   }
 
-
-  // Wait for Display for all apps, if not set too
-  if (_eapp_info[i].wait != EAPP_WAIT_NONE && _eapp_info[i].wait != EAPP_WAIT_DISP) {
-    wait_for_display_ready(WAIT_SLEEP_MSEC, max*2);
-  }
-
-
-  // Wait for FW availability if set
+  // Wait for FW availability if set, should ready before firmware load
   if (_eapp_info[i].wait == EAPP_WAIT_DEFAULT || _eapp_info[i].wait & EAPP_MOD_WAIT_FW) {
     wait_for_file((char*)ES_FW_CHK_PATH, WAIT_SLEEP_MSEC, max*2);
 #ifndef PLATFORM_VOLCANO
@@ -2671,6 +2667,11 @@ static int load_kmod_and_nodes(const char* appname)
       create_drm_udev_cards();
     }
     return 0;
+  }
+
+  // Wait for Display for all apps, if not set too
+  if (_eapp_info[i].wait != EAPP_WAIT_NONE && _eapp_info[i].wait != EAPP_WAIT_DISP) {
+    wait_for_display_ready(WAIT_SLEEP_MSEC, max*2);
   }
 
   // Wait for Display - specific case where we have to wait here after kmod load
@@ -3297,6 +3298,12 @@ static pid_t __attribute__((unused)) fork_wait_for_child(int type, int run_if_fo
         load_default_modules();
         break;
       }
+      case ES_CTYPE_KMOD_NODES: {
+        int max = (_use_min_wait)?(WAIT_SET_PERM_MSECS / WAIT_SLEEP_MSEC):
+                      ((WAIT_SET_PERM_SECS * 1000) / WAIT_SLEEP_MSEC);
+        load_kmod_and_nodes(EMOD_END);
+        break;
+      }
 #ifdef __MODPROBE_V2__
       case ES_CTYPE_KO_COPY: {
         copy_ko_all("/lib/modules", ES_VMOD_PATH);
@@ -3310,6 +3317,7 @@ static pid_t __attribute__((unused)) fork_wait_for_child(int type, int run_if_fo
 		__load_modules_parallel_v2(ES_SYS_MOD_ORDER, ES_DFLMOD_PATH,
 			 load_parallel?std::thread::hardware_concurrency():1,
 			 "sys_mod", LMP_V2_SYS_P);
+		break;
       }
 #endif
       default:
@@ -3383,25 +3391,31 @@ int early_init(int init)
 #if defined(__ANDROID_U__) || defined(PLATFORM_CANOE)
     int max = (_use_min_wait)?((WAIT_PID_MIN_MSECS * 1000) / WAIT_SLEEP_USECS):
                       ((WAIT_PID_MAX_MSECS * 1000) / WAIT_SLEEP_USECS);
+     pid_t pid_se = fork_wait_for_child(ES_CTYPE_LOAD_SE, 1);
      //pid_t pid_def = fork_wait_for_child(ES_CTYPE_DEF_MOD, 1);
      load_default_modules();
-     pid_t pid_fw = fork_wait_for_child(ES_CTYPE_FW, 1);
-     pid_t pid_se = fork_wait_for_child(ES_CTYPE_LOAD_SE, 1);
 #ifdef __MODPROBE_V2__
      wait_for_pid(pid_copy, WAIT_SLEEP_USECS, max);
 #endif
      // Load Display modules in parallel
      pid_t pid_di = fork_wait_for_child(ES_CTYPE_DI_MOD, 1);
+     pid_t pid_fw = fork_wait_for_child(ES_CTYPE_FW, 1);
 #ifdef PLATFORM_VOLCANO
      pid_t pid_sys = fork_wait_for_child(ES_CTYPE_SYS_MOD, 1);
 #endif
      wait_for_pid(pid_se, WAIT_SLEEP_USECS, max);
      //wait_for_pid(pid_def, WAIT_SLEEP_USECS, max);
      wait_for_pid(pid_fw, WAIT_SLEEP_USECS, max);
+     check_and_create_vendor_firmware();
+#ifndef PLATFORM_VOLCANO
+     check_and_create_vendor_soccp_firmware();
+#endif
+     pid_t pid_end = fork_wait_for_child(ES_CTYPE_KMOD_NODES, 1);
 #ifdef PLATFORM_VOLCANO
      wait_for_pid(pid_sys, WAIT_SLEEP_USECS, max);
 #endif
      wait_for_pid(pid_di, WAIT_SLEEP_USECS, max);
+     wait_for_pid(pid_end, WAIT_SLEEP_USECS, max);
      // Create linker64 for es-apps
      check_and_create_linker64();
 #else
@@ -3488,12 +3502,7 @@ int early_init(int init)
   getSysInfo("/sys/devices/soc0/platform_subtype_id", platformId);
   set_permissions("/dev/null", 0666, AID_ROOT, AID_ROOT, "u:object_r:null_device:s0");
   set_permissions("/dev/urandom", 0666, AID_ROOT, AID_ROOT, "u:object_r:random_device:s0");
-  load_kmod_and_nodes(EMOD_END);
   check_and_create_vendor_etc();
-  check_and_create_vendor_firmware();
-#ifndef PLATFORM_VOLCANO
-  check_and_create_vendor_soccp_firmware();
-#endif
 #if defined(__ANDROID_U__)
   launch_early_apps();
 #else

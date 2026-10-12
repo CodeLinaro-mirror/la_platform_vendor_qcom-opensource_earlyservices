@@ -25,6 +25,7 @@ LOCAL_CFLAGS := -DPLATFORM_MSMNILE
 
 ifneq ($(filter canoe, $(TARGET_BOARD_PLATFORM)),)
         LOCAL_CFLAGS := -DPLATFORM_CANOE
+        LOCAL_CFLAGS += -D__MODPROBE_V2__
 endif
 
 ifneq ($(filter volcano, $(TARGET_BOARD_PLATFORM)),)
